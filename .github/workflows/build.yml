@@ -1,0 +1,71 @@
+name: Build & Package Podium IPA
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ '*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  SCHEME: Podium
+  PROJECT: Podium.xcodeproj # Change to Podium.xcworkspace and replace -project with -workspace if using CocoaPods/Workspace
+
+jobs:
+  build-ipa:
+    name: Build Unsigned IPA
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select Xcode version
+        run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
+
+      - name: Build unsigned .xcarchive
+        run: |
+          xcodebuild archive \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Podium.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package .ipa from .xcarchive
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          # Fallback to short commit SHA if not triggered by a tag
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            VERSION="dev-$(git rev-parse --short HEAD)"
+          fi
+
+          mkdir -p Payload
+          cp -r "$RUNNER_TEMP/Podium.xcarchive/Products/Applications/${SCHEME}.app" Payload/
+          zip -qr "Podium_v${VERSION}.ipa" Payload
+          rm -rf Payload
+
+          echo "IPA_NAME=Podium_v${VERSION}.ipa" >> $GITHUB_ENV
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.IPA_NAME }}
+          path: ${{ env.IPA_NAME }}
+          retention-days: 14
+
+      - name: Attach IPA to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.IPA_NAME }}
+          generate_release_notes: true
+        permissions:
+          contents: write

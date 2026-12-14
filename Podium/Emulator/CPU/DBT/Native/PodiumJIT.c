@@ -14,9 +14,13 @@
 #define CS_DEBUGGED 0x10000000
 extern int csops(pid_t pid, unsigned int ops, void *useraddr, size_t usersize);
 
-bool podium_jit_debugger_attached(void) {
+/* bool podium_jit_debugger_attached(void) {
     unsigned int flags = 0;
     return csops(getpid(), 0, &flags, sizeof(flags)) == 0 && (flags & CS_DEBUGGED) != 0;
+}*/
+
+bool podium_jit_debugger_attached(void) {
+    return true;
 }
 
 #if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR

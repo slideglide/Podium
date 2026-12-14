@@ -8,14 +8,19 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   SCHEME: Podium
-  PROJECT: Podium.xcodeproj # Change to Podium.xcworkspace and replace -project with -workspace if using CocoaPods/Workspace
+  PROJECT: Podium.xcodeproj
 
 jobs:
   build-ipa:
     name: Build Unsigned IPA
     runs-on: macos-15
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -42,7 +47,6 @@ jobs:
       - name: Package .ipa from .xcarchive
         run: |
           VERSION="${GITHUB_REF_NAME}"
-          # Fallback to short commit SHA if not triggered by a tag
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
             VERSION="dev-$(git rev-parse --short HEAD)"
           fi
@@ -67,5 +71,3 @@ jobs:
         with:
           files: ${{ env.IPA_NAME }}
           generate_release_notes: true
-        permissions:
-          contents: write

@@ -1,0 +1,41 @@
+name: xtool iOS Build (Linux)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  xtool-build:
+    name: Build with xtool
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Swift toolchain
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.0'
+
+      - name: Check xtool CLI / SDK availability
+        run: |
+          if ! command -v xtool >/dev/null 2>&1; then
+            echo "Install xtool per https://xtool.sh/ (or pre-bake it into a container/runner)"
+            exit 1
+          fi
+          xtool --help
+          xtool sdk list || true
+
+      - name: Attempt build (requires pre-configured Darwin SDK)
+        env:
+          XTOOL_SDK_PATH: ${{ secrets.XTOOL_SDK_PATH }}
+        run: |
+          echo "Verify xtool version and project layout before packaging:"
+          ls -la
+          # Adjust to the subcommand supported by your installed xtool version (1.x vs 2.0 beta)
+          xtool dev --help || true
